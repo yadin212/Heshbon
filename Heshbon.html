@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>תרגול חשבון</title>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --text:#1f2d4a;--muted:#55678a;--card:rgba(255,255,255,.78);--line:rgba(31,45,74,.18);
+  --accent:#3f73d9;--ok:#2f9e5f;--bad:#d9822b;--dot:rgba(31,45,74,.2);
+  color-scheme:light;
+}
+html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:#cfe3ff}
+body{
+  background:transparent;color:var(--text);
+  font-family:"Arial Hebrew","Noto Sans Hebrew","Heebo",Arial,sans-serif;
+  display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent;
+}
+#bg{position:fixed;inset:0;z-index:-1;display:flex;flex-direction:column}
+#bg div{flex:1;transition:background-color .7s ease}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tabs,.levels{display:flex;gap:8px;padding:12px 12px 0}
+.tab,.lvl{flex:1;padding:12px 6px;border-radius:14px;border:2px solid var(--line);background:rgba(255,255,255,.35);font-size:1.1rem}
+.tab[aria-pressed="true"],.lvl[aria-pressed="true"]{border-color:var(--accent);background:var(--card);font-weight:700}
+.levels{justify-content:center}
+.lvl{flex:0 1 140px;padding:8px 6px;font-size:1rem}
+.levels.off{visibility:hidden}
+main{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding:4px 14px;min-height:0}
+.eq{display:flex;align-items:center;justify-content:center;gap:6px;direction:ltr}
+.num{
+  min-width:17vw;padding:12px 6px;border-radius:24px;border:2px solid var(--line);background:var(--card);
+  font-size:clamp(2.4rem,12.5vw,4.6rem);font-weight:700;line-height:1.1;text-align:center;box-sizing:border-box;
+}
+button.num:active{transform:scale(.96)}
+.op{font-size:clamp(1.8rem,9vw,3.2rem);font-weight:700;color:var(--accent)}
+.ans{display:inline-block;color:var(--accent);border-style:dashed;min-width:19vw}
+.ans.good{background:#d6f5e0;border:2px solid var(--ok);color:var(--ok)}
+.ans.bad{background:#ffe8cf;border:2px solid var(--bad);color:var(--bad)}
+.res{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:8px 12px;font-size:1.2rem;min-height:44px}
+#say{width:48px;height:48px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:1.4rem}
+#back{border:2px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;font-size:.95rem}
+#back:disabled{opacity:.35}
+.track{text-align:center}
+.score{font-size:1.1rem}
+.score b{font-size:1.7rem;color:var(--ok)}
+.dots{display:flex;gap:8px;justify-content:center;margin:6px 0 2px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--dot)}
+.dot.on{background:var(--ok)}
+.sub{color:var(--muted);font-size:.9rem}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:6px 14px;direction:ltr}
+.pad button{border:0;border-radius:16px;background:rgba(255,255,255,.92);color:var(--text);font-size:1.7rem;font-weight:700;padding:12px 0;box-shadow:0 2px 0 var(--line)}
+.pad .del{background:#ffd9e6}
+.pad .go{background:var(--ok);color:#fff}
+.pad button:active{transform:scale(.95)}
+.sig{text-align:center;color:var(--muted);font-size:.85rem;padding:2px 0 12px}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div class="tabs" role="group" aria-label="סוג תרגיל">
+  <button class="tab" data-mode="reg" aria-pressed="true">מעורב רגיל</button>
+  <button class="tab" data-mode="gen" aria-pressed="false">מעורב כללי</button>
+</div>
+<div class="levels" id="levels" role="group" aria-label="רמת קושי">
+  <button class="lvl" data-level="easy" aria-pressed="true">קל</button>
+  <button class="lvl" data-level="hard" aria-pressed="false">קשה</button>
+</div>
+<main>
+  <div class="eq">
+    <span class="num" id="n0"></span>
+    <span class="op" id="op"></span>
+    <span class="num" id="n1"></span>
+    <span class="op">=</span>
+    <span class="num" id="n2"></span>
+  </div>
+  <div class="res">
+    <span id="lab"></span>
+    <button id="say" aria-label="הקראת התרגיל">🔊</button>
+    <button id="back" disabled>↩ חזור</button>
+  </div>
+  <div class="track">
+    <div class="score">תרגילים שהצלחנו: <b id="ok">0</b></div>
+    <div class="dots" id="dots"></div>
+    <div class="sub" id="sub"></div>
+  </div>
+</main>
+<div class="pad" id="pad">
+  <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+  <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+  <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+  <button class="del" data-k="del" aria-label="מחיקה">⌫</button><button data-k="0">0</button><button class="go" data-k="go" aria-label="בדיקה">✓</button>
+</div>
+<footer class="sig">נבנה באהבה ע״י ידין 💙</footer>
+<canvas id="fx"></canvas>
+
+<script>
+const $ = s => document.querySelector(s);
+const BG = ["#cfe3ff","#ffd6e8","#d4f4dd","#fff1c1","#e2d9ff","#ffdcc7","#cdf1ef"];
+const PRAISE = ["כל הכבוד!","יפה!","יפה מאוד!","תמשיכי ככה!","הצלחת!","מעולה!","נהדר!","את אלופה!","פתרת נכון!","ממש יפה!","איזו מצטיינת!","וואו, כל הכבוד לך!","מדהים!","את גאונה!"];
+let lastP = -1;
+function praise(){
+  let i; do { i = rnd(0, PRAISE.length-1); } while(i === lastP);
+  lastP = i; return PRAISE[i];
+}
+let mode="reg", level="easy", cur=null, ok=0, served=0, queue=[], hist=[], inp="", locked=false, timer=0;
+const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+
+const bands = [0,1,2,3,4].map(() => { const d = document.createElement("div"); $("#bg").appendChild(d); return d; });
+function paintBg(){
+  const c = Math.floor(ok/5), p = ok%5, a = BG[c%BG.length], b = BG[(c+1)%BG.length];
+  bands.forEach((el,i) => el.style.backgroundColor = i<p ? b : a);
+  document.documentElement.style.background = a;
+}
+
+function gen(){
+  const op = rnd(0,1) ? "+" : "-";
+  const pos = mode==="gen" ? rnd(0,2) : 2;
+  let a,b,c;
+  if(op==="+"){
+    if(pos===2){ a = rnd(1,19); b = rnd(1,20-a); c = a+b; }
+    else { c = level==="easy" ? rnd(2,10) : rnd(11,20); a = rnd(1,c-1); b = c-a; }
+  }
+  else { a = level==="easy" ? rnd(2,10) : rnd(11,20); b = rnd(1,a-1); c = a-b; }
+  const v = [a,b,c];
+  return { v, op, pos, ans: v[pos], k: op+v.join(",")+pos };
+}
+function pickNext(){
+  const i = queue.findIndex(q => q.due <= served);
+  if(i >= 0) return queue.splice(i,1)[0].ex;
+  let ex; do { ex = gen(); } while(cur && ex.k === cur.k);
+  return ex;
+}
+function snap(){ hist.push(JSON.stringify({cur,ok,served,queue})); }
+function advance(){ served++; cur = pickNext(); }
+
+function track(){
+  $("#ok").textContent = ok;
+  const f = ok%5;
+  $("#dots").innerHTML = [0,1,2,3,4].map(i => `<span class="dot${i<f?" on":""}"></span>`).join("");
+  $("#sub").textContent = `עוד ${5-f} להפתעה 🎉` + (queue.length ? ` · לתרגול חוזר: ${queue.length}` : "");
+}
+function setSlot(){ const s = $("#n"+cur.pos); s.className = "num ans"; s.textContent = inp || "?"; }
+function render(){
+  [0,1,2].forEach(i => { const e = $("#n"+i); e.className = "num"; e.textContent = cur.v[i]; });
+  $("#op").textContent = cur.op==="+" ? "+" : "−";
+  $("#lab").textContent = "";
+  inp = ""; setSlot(); track(); paintBg();
+  $("#back").disabled = hist.length === 0;
+}
+function speak(t){
+  try{
+    if(!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang = "he-IL"; u.rate = .85;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function say(full){
+  const t = cur.v.map((n,i) => (i===cur.pos && !full) ? "שאלה" : n);
+  return `${t[0]} ${cur.op==="+" ? "ועוד" : "פחות"} ${t[1]} שווה ${t[2]}`;
+}
+
+function reset(){ clearTimeout(timer); locked = false; queue = []; hist = []; cur = null; advance(); render(); }
+function setMode(m){
+  mode = m;
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode===m));
+  reset();
+}
+function setLevel(l){
+  level = l;
+  document.querySelectorAll(".lvl").forEach(b => b.setAttribute("aria-pressed", b.dataset.level===l));
+  reset();
+}
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+document.querySelectorAll(".lvl").forEach(b => b.addEventListener("click", () => setLevel(b.dataset.level)));
+$("#say").addEventListener("click", () => speak(say(false)));
+
+function submit(){
+  if(locked || !inp) return;
+  locked = true;
+  const good = Number(inp) === cur.ans;
+  snap();
+  const s = $("#n"+cur.pos);
+  s.textContent = cur.ans;
+  if(good){
+    ok++; s.className = "num ans good"; const pr = praise(); $("#lab").textContent = pr + " 🎉"; speak(pr);
+    track(); paintBg();
+    if(ok%5===0) celebrate();
+  } else {
+    queue.push({ ex: cur, due: served + 11 });
+    s.className = "num ans bad"; $("#lab").textContent = "כמעט! התשובה היא " + cur.ans;
+    speak(say(true));
+  }
+  timer = setTimeout(() => { advance(); locked = false; render(); }, good ? 1600 : 2400);
+}
+$("#pad").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b || locked) return;
+  const k = b.dataset.k;
+  if(k==="go") return submit();
+  if(k==="del") inp = inp.slice(0,-1);
+  else if(inp.length < 2) inp = inp==="0" ? k : inp + k;
+  setSlot();
+});
+$("#back").addEventListener("click", () => {
+  if(locked || !hist.length) return;
+  const s = JSON.parse(hist.pop());
+  cur = s.cur; ok = s.ok; served = s.served; queue = s.queue; render();
+});
+
+/* confetti and stars: fired from cannons at the bottom corners */
+const cv = $("#fx"), cx = cv.getContext("2d");
+let parts = [], raf = 0;
+function fit(){ cv.width = innerWidth*devicePixelRatio; cv.height = innerHeight*devicePixelRatio; }
+addEventListener("resize", fit); fit();
+const COLORS = ["#ff6f91","#ffc233","#4ade80","#38bdf8","#a78bfa","#fb923c"];
+function star(x,y,r){
+  cx.beginPath();
+  for(let i=0;i<10;i++){
+    const rad = i%2 ? r*.45 : r, ang = -Math.PI/2 + i*Math.PI/5;
+    cx[i?"lineTo":"moveTo"](x+Math.cos(ang)*rad, y+Math.sin(ang)*rad);
+  }
+  cx.closePath(); cx.fill();
+}
+function celebrate(){
+  const d = devicePixelRatio, W = cv.width, H = cv.height;
+  for(let i=0;i<160;i++){
+    const left = i%2===0;
+    const r = ((left ? 58 : 122) + (Math.random()-.5)*36) * Math.PI/180;
+    const sp = (16+Math.random()*14)*d;
+    parts.push({
+      x: left ? W*.05 : W*.95, y: H+10*d,
+      vx: Math.cos(r)*sp, vy: -Math.sin(r)*sp, delay: left ? 0 : 6+(i%6),
+      s: (6+Math.random()*8)*d, rot: Math.random()*6, vr: (Math.random()-.5)*.3,
+      c: COLORS[i%COLORS.length], star: i%3===0
+    });
+  }
+  if(!raf) loop();
+}
+function loop(){
+  const d = devicePixelRatio;
+  cx.clearRect(0,0,cv.width,cv.height);
+  parts.forEach(p => {
+    if(p.delay>0){ p.delay--; return; }
+    p.vy = Math.min(p.vy + .45*d, 7*d); p.vx *= .992;
+    p.x += p.vx + (p.vy>0 ? Math.sin(p.y/50+p.rot)*.6*d : 0); p.y += p.vy; p.rot += p.vr;
+    if(p.star){ cx.fillStyle = "#ffc233"; star(p.x,p.y,p.s*1.3); }
+    else { cx.fillStyle = p.c; cx.save(); cx.translate(p.x,p.y); cx.rotate(p.rot); cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); cx.restore(); }
+  });
+  parts = parts.filter(p => !(p.y > cv.height+40 && p.vy > 0));
+  if(parts.length) raf = requestAnimationFrame(loop);
+  else { raf = 0; cx.clearRect(0,0,cv.width,cv.height); }
+}
+setMode("reg");
+</script>
+</body>
+</html>
