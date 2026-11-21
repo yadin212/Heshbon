@@ -58,6 +58,20 @@ button.num:active{transform:scale(.96)}
 .pad .go{background:var(--ok);color:#fff}
 .pad button:active{transform:scale(.95)}
 .sig{text-align:center;color:var(--muted);font-size:.85rem;padding:2px 0 12px}
+.lock{flex:0 0 48px;border:2px solid var(--line);border-radius:14px;background:rgba(255,255,255,.5);font-size:1.2rem;padding:0}
+.lock.wig{animation:wig .35s}
+@keyframes wig{25%{transform:rotate(-16deg)}75%{transform:rotate(16deg)}}
+body.locked .tab,body.locked .lvl{opacity:.6}
+#gate{position:fixed;inset:0;background:rgba(20,30,50,.55);display:flex;align-items:center;justify-content:center;z-index:60}
+#gate[hidden]{display:none}
+.gbox{background:#fff;border-radius:24px;padding:18px;width:min(88vw,320px);text-align:center}
+#gtitle{font-size:1.15rem;font-weight:700}
+.gdots{display:flex;gap:12px;justify-content:center;margin:14px 0 6px}
+.gd{width:16px;height:16px;border-radius:50%;background:var(--dot)}
+.gd.on{background:var(--accent)}
+#gmsg{min-height:1.3em;color:var(--bad);font-size:.95rem}
+.gbox .pad{padding:8px 0 0}
+.gbox .pad button{background:#eef2fb}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
 </style>
 </head>
@@ -66,6 +80,7 @@ button.num:active{transform:scale(.96)}
 <div class="tabs" role="group" aria-label="סוג תרגיל">
   <button class="tab" data-mode="reg" aria-pressed="true">מעורב רגיל</button>
   <button class="tab" data-mode="gen" aria-pressed="false">מעורב כללי</button>
+  <button class="lock" id="lock" aria-label="נעילה להורים">🔒</button>
 </div>
 <div class="levels" id="levels" role="group" aria-label="רמת קושי">
   <button class="lvl" data-level="easy" aria-pressed="true">קל</button>
@@ -97,6 +112,19 @@ button.num:active{transform:scale(.96)}
   <button class="del" data-k="del" aria-label="מחיקה">⌫</button><button data-k="0">0</button><button class="go" data-k="go" aria-label="בדיקה">✓</button>
 </div>
 <footer class="sig">נבנה באהבה ע״י ידין 💙</footer>
+<div id="gate" hidden>
+  <div class="gbox">
+    <div id="gtitle"></div>
+    <div class="gdots" id="gdots"></div>
+    <div id="gmsg"></div>
+    <div class="pad" id="gpad">
+      <button data-g="1">1</button><button data-g="2">2</button><button data-g="3">3</button>
+      <button data-g="4">4</button><button data-g="5">5</button><button data-g="6">6</button>
+      <button data-g="7">7</button><button data-g="8">8</button><button data-g="9">9</button>
+      <button class="del" data-g="x" aria-label="ביטול">✕</button><button data-g="0">0</button><button data-g="del" aria-label="מחיקה">⌫</button>
+    </div>
+  </div>
+</div>
 <canvas id="fx"></canvas>
 
 <script>
@@ -177,8 +205,43 @@ function setLevel(l){
   document.querySelectorAll(".lvl").forEach(b => b.setAttribute("aria-pressed", b.dataset.level===l));
   reset();
 }
-document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
-document.querySelectorAll(".lvl").forEach(b => b.addEventListener("click", () => setLevel(b.dataset.level)));
+/* parent lock: mode and level can change only after entering a code */
+let unlocked = false, lockTimer = 0, memPin = null, gbuf = "", gstage = "enter", gfirst = "";
+function getPin(){ let p = null; try{ p = localStorage.getItem("mathPin"); }catch(e){} return p || memPin; }
+function savePin(p){ memPin = p; try{ localStorage.setItem("mathPin", p); }catch(e){} }
+function lockUI(){ document.body.classList.toggle("locked", !unlocked); $("#lock").textContent = unlocked ? "🔓" : "🔒"; }
+function arm(){ clearTimeout(lockTimer); lockTimer = setTimeout(() => { unlocked = false; lockUI(); }, 40000); }
+function wiggle(){ const l = $("#lock"); l.classList.remove("wig"); void l.offsetWidth; l.classList.add("wig"); }
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => { if(!unlocked) return wiggle(); arm(); setMode(b.dataset.mode); }));
+document.querySelectorAll(".lvl").forEach(b => b.addEventListener("click", () => { if(!unlocked) return wiggle(); arm(); setLevel(b.dataset.level); }));
+$("#lock").addEventListener("click", () => {
+  if(unlocked){ unlocked = false; clearTimeout(lockTimer); lockUI(); } else openGate();
+});
+function gdraw(){ $("#gdots").innerHTML = [0,1,2,3].map(i => `<span class="gd${i<gbuf.length?" on":""}"></span>`).join(""); }
+function gtext(){ $("#gtitle").textContent = gstage==="enter" ? "קוד להורים" : gstage==="set" ? "בחרו קוד חדש בן 4 ספרות" : "הקלידו שוב לאישור"; }
+function openGate(){ gbuf = ""; gfirst = ""; gstage = getPin() ? "enter" : "set"; $("#gmsg").textContent = ""; gtext(); gdraw(); $("#gate").hidden = false; }
+function closeGate(){ $("#gate").hidden = true; }
+function openLock(){ closeGate(); unlocked = true; lockUI(); arm(); }
+function gdone(){
+  const msg = $("#gmsg");
+  if(gstage==="enter"){
+    if(gbuf===getPin()) openLock(); else { msg.textContent = "קוד שגוי"; gbuf = ""; gdraw(); }
+  } else if(gstage==="set"){
+    gfirst = gbuf; gbuf = ""; gstage = "confirm"; gtext(); gdraw();
+  } else if(gbuf===gfirst){
+    savePin(gbuf); openLock();
+  } else {
+    msg.textContent = "הקודים לא זהים, נסו שוב"; gbuf = ""; gfirst = ""; gstage = "set"; gtext(); gdraw();
+  }
+}
+$("#gpad").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  const k = b.dataset.g;
+  if(k==="x") return closeGate();
+  $("#gmsg").textContent = "";
+  if(k==="del"){ gbuf = gbuf.slice(0,-1); gdraw(); }
+  else if(gbuf.length < 4){ gbuf += k; gdraw(); if(gbuf.length===4) setTimeout(gdone, 150); }
+});
 $("#say").addEventListener("click", () => speak(say(false)));
 
 function submit(){
@@ -256,7 +319,7 @@ function loop(){
   if(parts.length) raf = requestAnimationFrame(loop);
   else { raf = 0; cx.clearRect(0,0,cv.width,cv.height); }
 }
-setMode("reg");
+setMode("reg"); lockUI();
 </script>
 </body>
 </html>
