@@ -64,8 +64,12 @@ function stats(){const p=pool(S.lvl);$("#stars").textContent=S.stars;$("#tot").t
 function setLvl(l){S.lvl=l;save();hist=[];pos=-1;redo=null;tabs();stats();next()}
 function draw(){const p=pool(S.lvl),cur=hist[hist.length-1];
  if(redo&&--redo.n<=0){const w=redo.w;redo=null;if(p.includes(w))return w}
- const nw=p.filter(w=>(S.streak[w]||0)<2),use=nw.length&&Math.random()<.8?nw:p;let w;
- do{w=use[Math.random()*use.length|0]}while(w===cur&&use.length>1);return w}
+ /* דגש: השלב הנוכחי הכי הרבה, אחריו השלב שלפניו (חצי), וכך הלאה. במעורב – כולם שווים */
+ const hard=Math.random()<.8,mix=S.lvl>=7,ls=[...Array(mix?LV.length:S.lvl).keys()];
+ const cs=ls.map(j=>{const a=[...new Set(LV[j])],u=a.filter(w=>(S.streak[w]||0)<2);return{a:hard&&u.length?u:a,x:mix?1:2**j}}).filter(c=>c.a.length);
+ let r=Math.random()*cs.reduce((t,c)=>t+c.x,0),c=cs[cs.length-1];
+ for(const k of cs){if((r-=k.x)<0){c=k;break}}
+ let w;do{w=c.a[Math.random()*c.a.length|0]}while(w===cur&&c.a.length>1);return w}
 function tiles(w){const a=[];for(const c of w){if(c>="א"&&c<="ת")a.push(c);else if(a.length)a[a.length-1]+=c}return a}
 function show(){const w=hist[pos];$("#tiles").innerHTML=tiles(w).map((t,i,a)=>`<div class="t${i===a.length-1?" last":""}">${t}</div>`).join("");
  shown=false;$("#show").setAttribute("aria-pressed",false);$("#whole").textContent="";$("#prev").disabled=pos<=0}
