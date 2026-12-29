@@ -180,6 +180,7 @@ function render(){
   $("#lab").textContent = "";
   inp = ""; setSlot(); track(); paintBg();
   $("#back").disabled = hist.length === 0;
+  save();
 }
 function speak(t){
   try{
@@ -260,6 +261,7 @@ function submit(){
     s.className = "num ans bad"; $("#lab").textContent = "כמעט! התשובה היא " + cur.ans;
     speak(say(true));
   }
+  save();
   timer = setTimeout(() => { advance(); locked = false; render(); }, good ? 1600 : 2400);
 }
 $("#pad").addEventListener("click", e => {
@@ -319,7 +321,24 @@ function loop(){
   if(parts.length) raf = requestAnimationFrame(loop);
   else { raf = 0; cx.clearRect(0,0,cv.width,cv.height); }
 }
-setMode("reg"); lockUI();
+/* memory: progress, mode and level are kept in this browser */
+function save(){
+  try{ localStorage.setItem("mathState", JSON.stringify({ ok, mode, level, queue, served })); }catch(e){}
+}
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem("mathState") || "null");
+    if(!s) return;
+    ok = Math.max(0, s.ok|0); served = Math.max(0, s.served|0);
+    mode = s.mode==="gen" ? "gen" : "reg";
+    level = s.level==="hard" ? "hard" : "easy";
+    queue = Array.isArray(s.queue) ? s.queue.filter(q => q && q.ex && Array.isArray(q.ex.v)) : [];
+  }catch(e){}
+}
+load();
+document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode===mode));
+document.querySelectorAll(".lvl").forEach(b => b.setAttribute("aria-pressed", b.dataset.level===level));
+advance(); render(); lockUI();
 </script>
 </body>
 </html>
