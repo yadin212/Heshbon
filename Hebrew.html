@@ -30,7 +30,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-o
 .box{background:#fffdf8;border:2px solid var(--line);border-radius:24px;padding:22px;width:min(88vw,340px);text-align:center}
 .box p{margin:6px 0}#q{font-size:1.8rem;font-weight:700;direction:ltr}
 #a{width:100%;font:inherit;font-size:1.6rem;text-align:center;padding:10px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--text);margin:10px 0}
-#err{color:var(--orange);min-height:1.4em}.row{display:flex;gap:10px}.row button{flex:1;padding:12px;border-radius:14px;border:2px solid var(--line);background:transparent}#go{border-color:var(--blue)}
+#err{color:var(--orange);min-height:1.4em}#bk{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:60}#bk[hidden]{display:none}#bt{width:100%;height:110px;font:12px monospace;direction:ltr;border-radius:12px;border:2px solid var(--line);margin:8px 0;padding:6px;background:#fff;color:var(--text)}.row{display:flex;gap:10px}.row button{flex:1;padding:12px;border-radius:14px;border:2px solid var(--line);background:transparent}#go{border-color:var(--blue)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
 <div id="fill"></div>
@@ -39,10 +39,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-o
 <div class="card"><div id="tiles" aria-live="polite"></div><div id="whole"></div></div>
 <div class="tools"><button class="pill" id="say">כל המילה 🔊</button><button class="pill" id="show" aria-pressed="false">הצג את המילה 👁</button></div>
 <div class="stat">⭐ <span id="stars">0</span> · שולטים ב-<span id="mast">0</span> מתוך <span id="tot">0</span> מילים</div>
+<button class="link" id="bkb">גיבוי ושחזור התקדמות</button>
 <button class="link" id="reset">איפוס התקדמות</button>
-<div class="sig">נבנה באהבה ע״י ידין 💙</div>
+<div class="sig">נבנה באהבה ע״י ידין 💙 <span dir="ltr" style="opacity:.7;font-size:.8em;margin-inline-start:6px">v1.8</span></div>
 <div class="nav"><button id="ok">קראנו נכון ✓</button><button id="again">עוד פעם 🔁</button><button id="prev" disabled>חזרה</button></div>
 <canvas id="fx"></canvas>
+<div id="bk" hidden><div class="box" role="dialog" aria-modal="true"><p>גיבוי ושחזור התקדמות</p><p style="font-size:.85rem">להעברת ההתקדמות: מעתיקים את הקוד, ובמקום החדש מדביקים אותו ולוחצים שחזור.</p><textarea id="bt" spellcheck="false"></textarea><div id="bm" style="min-height:1.4em"></div><div class="row"><button id="bcopy">העתקה</button><button id="brest">שחזור</button><button id="bclose">סגירה</button></div></div></div>
 <div id="gate" hidden><div class="box" role="dialog" aria-modal="true" aria-label="נעילת הורים"><p>🔒 נעילת הורים</p><p>הקלידו את קוד ההורים:</p><input id="a" type="password" inputmode="numeric" autocomplete="off"><div id="err"></div><div class="row"><button id="go">אישור</button><button id="no">ביטול</button></div></div></div>
 <script>
 const W = ["בָּא", "קָם", "שָׁם", "גָּר", "זָר", "נָם", "רָץ", "שָׁב", "סָר", "אָז", "אָב", "אָח", "גָּם", "דָּג", "דָּם", "יָד", "יָם", "לָךְ", "מָה", "נָא", "צָר", "שָׁר", "דָּר", "רָם", "טָס", "כָּךְ", "לָמָה", "שָׁרָה", "סָבָא", "רָמָה", "בָּנָה", "קָמָה", "מָנָה", "פָּרָה", "חָלָה", "רָצָה", "גָּמָל", "דָּנָה", "זָכָה", "קָנָה", "תָּמָר", "שָׁנָה", "פָּנָה", "עָנָף", "כָּלָה", "נָהָר", "שָׁמָה", "סָבָה", "לָנָה", "דָּגָה", "תָּלָה", "שָׁתָה", "רָאָה", "מָצָא", "כָּבָה", "חָנָה", "בָּכָה", "צָמָא", "נָשָׂא", "קָרָא", "יָפָה", "גָּבָה", "עָבָה", "אָדָם", "חָלָב", "נָמָל", "שָׁעָה", "אָדָמָה", "חָכָם", "חָתָן", "דָּבָר", "שָׁפָה", "אָנָא", "רָעָב", "בָּרָא", "צָפָה", "עָלָה", "עָשָׂה", "עָנָה", "קָשָׁה", "רָחָב", "גָּדָה", "יָצָא", "הָיָה", "קָצָה", "דַּף", "גַּן", "שַׁר", "כַּף", "פַּח", "רַב", "סַל", "חַג", "חַם", "קַל", "שַׁק", "נַר", "דַּן", "תַּן", "פַּס", "גַּג", "גַּל", "סַף", "צַד", "פַּר", "בַּד", "עַם", "חַי", "קַו", "אַף", "אַל", "חַד", "רַע", "תַּג", "קַר", "צַו", "בַּת", "בַּל", "גַּב", "גַּד", "דַּל", "דַּק", "הַר", "טַל", "כַּד", "לַב", "נַח", "עַל", "עַד", "צַר", "קַב", "רַק", "תַּל", "מַס", "גַּז", "טַס", "כַּר", "נַס", "שַׁעַר", "נַעַל", "זַהַב", "נַחַל", "פַּעַם", "אַחַת", "אַבָּא", "סַבָּא", "כַּלָּה", "חַלָּה", "שַׁבָּת", "חַמָּה", "גַּנָּב", "סַפָּר", "טַבָּח", "נַגָּר", "שַׁמָּשׁ", "מַלָּח", "חַנָּה", "נָתַן", "כָּתַב", "שָׁלַח", "שָׁמַר", "גָּמַר", "אָכַל", "יָשַׁב", "נָפַל", "קָפַץ", "רָקַד", "שָׁמַע", "נָסַע", "חָזַר", "פָּתַח", "סָגַר", "לָקַח", "בָּרַח", "דָּלַק", "מָלַךְ", "שָׁבַר", "קָבַע", "נָגַע", "אָהַב", "חָשַׁב", "זָכַר", "כָּבַשׁ", "בָּלַע", "גָּנַב", "רָחַץ", "אָמַר", "עָבַר", "עָמַד", "יָדַע", "שָׁאַל", "בָּחַר", "חָפַר", "צָחַק", "צָעַק", "שָׁכַב", "שָׁכַח", "שָׁפַךְ", "שָׁטַף", "פָּגַשׁ", "פָּחַד", "מָכַר", "לָבַשׁ", "כָּעַס", "הָפַךְ", "דָּבַק", "גָּדַל", "גָּמַל", "גָּלַשׁ", "זָרַק", "חָלַם", "חָתַם", "טָעַם", "יָרַד", "יָלַד", "כָּרַת", "מָחַק", "נָשַׁק", "נָפַח", "סָפַר", "עָזַב", "פָּרַח", "צָעַד", "קָטַף", "קָרַב", "שָׁבַת", "שָׁרַף", "תָּפַס", "נָהַג"];
@@ -50,7 +52,7 @@ const W = ["בָּא", "קָם", "שָׁם", "גָּר", "זָר", "נָם", "ר
 const NAMES=["קמץ ופתח","שווא","חיריק","צירה וסגול","חולם","שורוק וקובוץ","מעורב"];
 const LV=[W,
 "בְּנָה גְּמָל דְּבָר זְמָן קְטָן כְּבָר נְהָר פְּרָה שְׁנָה לְמָה שְׁמַע אַרְנָב צַלְחָת פַּרְפָּר כַּרְמָל גַּרְגָּר מַלְכָּה".split(" "),
-"דִּג גִּל שִׁן בִּן מִן כִּי מִי אִם אִי פִּי דִּין שִׁיר גִּיר אִישׁ תִּיק קִיר עִיר צִיץ חִיל נִיר מִיץ כִּיס סִיר פִּיל עִם אִמָּא שִׁירָה דִּגָּה גִּיל בִּירָה כִּתָּה דִּירָה".split(" "),
+"דִּג גִּל שִׁן בִּן מִן כִּי מִי אִם אִי פִּי דִּין שִׁיר גִּיר אִישׁ תִּיק קִיר עִיר צִיץ חִיל נִיר מִיץ כִּיס סִיר פִּיל עִם אִמָּא שִׁירָה דִּגָּה גִּיל בִּירָה כִּתָּה דִּירָה טִירָה סִירָה מִיטָה רִבָּה דַּחְלִיל תַּרְמִיל פִּינִי הַסִּינִי לָעִיר לָשִׁיר בְּחִירִיק מִכְתָּב מִסְפָּר מִגְדָּל מִשְׂחָק מִטְרָה מִלְחָמָה מִדְרָכָה מִלָּה חִיָּה חִיטָה פִּיתָה גִּיטָרָה שִׁינָה בִּינָה מִנָּה בִּצָּה שִׁטָּה פִּנָּה אִשָּׁה נִשְׁמָה בִּרְכָּה גִּרְסָה".split(" "),
 "בֵּן לֵב שֵׁן גֵּז דֵּי אֵם שֵׁם עֵץ פֵּה נֵר סֵל קֵן יֵשׁ בֵּית שֵׁשׁ אֵין זֵר כֵּן חֵץ טֵל פֵּן אֶל גֶּשֶׁם יֶלֶד מֶלֶךְ כֶּלֶב נֶגֶד אֶרֶץ שֶׁמֶשׁ דֶּלֶת מֶלַח בֶּגֶד חֶדֶר פֶּרַח צֶבַע לֶחֶם קֶרַח גֶּפֶן עֶרֶב בֶּטֶן אֶת מֶה זֶה הֶם שֶׁל כֶּסֶף רֶגֶל שֶׁלֶג".split(" "),
 "אוֹר דּוֹד יוֹם כּוֹס לֹא פֹּה קוֹל רֹאשׁ שׁוֹר תּוֹר בּוֹר חוֹל טוֹב כֹּל עוֹף פּוֹל קוֹף שׁוֹט דּוֹב זוֹ יוֹנָה סוֹפָה נוֹרָה כּוֹכָב שׁוֹפָר חוֹלֶה גּוֹרָל מוֹרָה תּוֹרָה".split(" "),
 "סוּס שׁוּם קוּם גּוּף דּוּד זוּג חוּט לוּחַ צוּר רוּץ שׁוּק תּוּת בּוּבָּה סוּכָּה קוּפָּה שׁוּרָה סוּלָּם סֻכָּר שֻׁלְחָן חֻלְצָה עֻגָּה חֻפְשָׁה כֻּלָּם סֻלָּם אֻמָּה".split(" ")];
@@ -100,5 +102,10 @@ function confetti(){const c=$("#fx"),x=c.getContext("2d"),W_=c.width=innerWidth,
   for(const p of P){p.vy=Math.min(p.vy+.3,2.2);p.vx*=.985;p.x+=p.vx+Math.sin(f/22+p.r)*.6;p.y+=p.vy;p.r+=p.vr;
    if(p.y<H+20){alive++;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()}}
   if(alive&&f<900)requestAnimationFrame(loop);else x.clearRect(0,0,W_,H)})()}
+const bt=$("#bt"),bm=$("#bm");
+$("#bkb").onclick=()=>gate(()=>{bt.value=btoa(unescape(encodeURIComponent(JSON.stringify({l:S.lvl,s:S.stars,k:S.streak}))));bm.textContent="";$("#bk").hidden=false});
+$("#bcopy").onclick=async()=>{bt.select();try{await navigator.clipboard.writeText(bt.value)}catch(e){try{document.execCommand("copy")}catch(_){}}bm.textContent="הועתק ✓"};
+$("#brest").onclick=()=>{try{const d=JSON.parse(decodeURIComponent(escape(atob(bt.value.trim()))));if(!(d.l>=1&&d.l<=7)||typeof d.s!=="number"||typeof d.k!=="object")throw 0;S.stars=d.s;S.streak=d.k;S.lvl=d.l;save();paint(false);setLvl(S.lvl);bm.textContent="שוחזר ✓"}catch(e){bm.textContent="הקוד לא תקין"}};
+$("#bclose").onclick=()=>{$("#bk").hidden=true};
 paint(false);setLvl(S.lvl>=1&&S.lvl<=7?S.lvl:1);
 </script></body></html>
