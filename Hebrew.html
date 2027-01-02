@@ -16,7 +16,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-o
 #whole{font-size:2.6rem;font-weight:700;color:var(--blue);min-height:1.5em}
 .tools{display:flex;gap:10px;justify-content:center;padding:12px 0 2px;flex-wrap:wrap}
 .pill{padding:12px 20px;border-radius:999px;border:2px solid var(--line);background:transparent;font-size:1.05rem}
-#say{border-color:var(--blue)}
+#say{border-color:var(--blue)}#rf[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:#fff}#rf:disabled{opacity:.4}
 .stat{text-align:center;color:var(--muted);padding:10px 0 2px}
 .link{display:block;margin:2px auto;background:none;border:0;color:var(--muted);text-decoration:underline;padding:6px}
 .sig{text-align:center;color:var(--muted);font-size:.85rem;padding:2px 0 8px}
@@ -37,11 +37,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-o
 <h1>קוראים עם ניקוד</h1>
 <div class="tabs" id="tabs" role="group" aria-label="בחירת ניקוד"></div>
 <div class="card"><div id="tiles" aria-live="polite"></div><div id="whole"></div></div>
-<div class="tools"><button class="pill" id="say">כל המילה 🔊</button><button class="pill" id="show" aria-pressed="false">הצג את המילה 👁</button></div>
+<div class="tools"><button class="pill" id="say">כל המילה 🔊</button><button class="pill" id="rf" aria-pressed="false">חיזוק 💪</button><button class="pill" id="show" aria-pressed="false">הצג את המילה 👁</button></div>
 <div class="stat">⭐ <span id="stars">0</span> · שולטים ב-<span id="mast">0</span> מתוך <span id="tot">0</span> מילים</div>
 <button class="link" id="bkb">גיבוי ושחזור התקדמות</button>
 <button class="link" id="reset">איפוס התקדמות</button>
-<div class="sig">נבנה באהבה ע״י ידין 💙 <span dir="ltr" style="opacity:.7;font-size:.8em;margin-inline-start:6px">v1.8</span></div>
+<div class="sig">נבנה באהבה ע״י ידין 💙 <span dir="ltr" style="opacity:.7;font-size:.8em;margin-inline-start:6px">v2.0</span></div>
 <div class="nav"><button id="ok">קראנו נכון ✓</button><button id="again">עוד פעם 🔁</button><button id="prev" disabled>חזרה</button></div>
 <canvas id="fx"></canvas>
 <div id="bk" hidden><div class="box" role="dialog" aria-modal="true"><p>גיבוי ושחזור התקדמות</p><p style="font-size:.85rem">להעברת ההתקדמות: מעתיקים את הקוד, ובמקום החדש מדביקים אותו ולוחצים שחזור.</p><textarea id="bt" spellcheck="false"></textarea><div id="bm" style="min-height:1.4em"></div><div class="row"><button id="bcopy">העתקה</button><button id="brest">שחזור</button><button id="bclose">סגירה</button></div></div></div>
@@ -57,18 +57,18 @@ const LV=[W,
 "אוֹר דּוֹד יוֹם כּוֹס לֹא פֹּה קוֹל רֹאשׁ שׁוֹר תּוֹר בּוֹר חוֹל טוֹב כֹּל עוֹף פּוֹל קוֹף שׁוֹט דּוֹב זוֹ יוֹנָה סוֹפָה נוֹרָה כּוֹכָב שׁוֹפָר חוֹלֶה גּוֹרָל מוֹרָה תּוֹרָה".split(" "),
 "סוּס שׁוּם קוּם גּוּף דּוּד זוּג חוּט לוּחַ צוּר רוּץ שׁוּק תּוּת בּוּבָּה סוּכָּה קוּפָּה שׁוּרָה סוּלָּם סֻכָּר שֻׁלְחָן חֻלְצָה עֻגָּה חֻפְשָׁה כֻּלָּם סֻלָּם אֻמָּה".split(" ")];
 const $=s=>document.querySelector(s);
-const pool=l=>[...new Set(l>=7?LV.flat():LV.slice(0,l).flat())];
+const pool=l=>{if(S.rf&&l<7){const a=[...new Set(LV[l-1])].filter(pure(l));if(a.length)return a}return [...new Set(l>=7?LV.flat():LV.slice(0,l).flat())]};
 let S={lvl:1,streak:{},stars:0},hist=[],pos=-1,redo=null,shown=false;
 try{Object.assign(S,JSON.parse(localStorage.getItem("kn1")||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem("kn1",JSON.stringify(S))}catch(e){}};
 function tabs(){$("#tabs").innerHTML="";NAMES.forEach((n,i)=>{const b=document.createElement("button"),l=i+1;b.className="tab";b.setAttribute("aria-pressed",l===S.lvl);b.textContent=(l===S.lvl?"":"🔒 ")+(l<7?l+" · ":"")+n;b.onclick=()=>{if(l!==S.lvl)gate(()=>setLvl(l))};$("#tabs").append(b)});}
 function stats(){const p=pool(S.lvl);$("#stars").textContent=S.stars;$("#tot").textContent=p.length;$("#mast").textContent=p.filter(w=>(S.streak[w]||0)>=2).length}
-function setLvl(l){S.lvl=l;save();hist=[];pos=-1;redo=null;tabs();stats();next()}
+function setLvl(l){S.lvl=l;save();rfUI();hist=[];pos=-1;redo=null;tabs();stats();next()}
 function draw(){const p=pool(S.lvl),cur=hist[hist.length-1];
  if(redo&&--redo.n<=0){const w=redo.w;redo=null;if(p.includes(w))return w}
  /* דגש: השלב הנוכחי הכי הרבה, אחריו השלב שלפניו (חצי), וכך הלאה. במעורב – כולם שווים */
- const hard=Math.random()<.8,mix=S.lvl>=7,ls=[...Array(mix?LV.length:S.lvl).keys()];
- const cs=ls.map(j=>{const a=[...new Set(LV[j])],u=a.filter(w=>(S.streak[w]||0)<2);return{a:hard&&u.length?u:a,x:mix?1:2**j}}).filter(c=>c.a.length);
+ const hard=Math.random()<.8,mix=S.lvl>=7,rf=S.rf&&!mix,ls=rf?[S.lvl-1]:[...Array(mix?LV.length:S.lvl).keys()];
+ const cs=ls.map(j=>{const a=rf?pool(S.lvl):[...new Set(LV[j])],u=a.filter(w=>(S.streak[w]||0)<2);return{a:hard&&u.length?u:a,x:mix?1:2**j}}).filter(c=>c.a.length);
  let r=Math.random()*cs.reduce((t,c)=>t+c.x,0),c=cs[cs.length-1];
  for(const k of cs){if((r-=k.x)<0){c=k;break}}
  let w;do{w=c.a[Math.random()*c.a.length|0]}while(w===cur&&c.a.length>1);return w}
@@ -102,6 +102,11 @@ function confetti(){const c=$("#fx"),x=c.getContext("2d"),W_=c.width=innerWidth,
   for(const p of P){p.vy=Math.min(p.vy+.3,2.2);p.vx*=.985;p.x+=p.vx+Math.sin(f/22+p.r)*.6;p.y+=p.vy;p.r+=p.vr;
    if(p.y<H+20){alive++;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()}}
   if(alive&&f<900)requestAnimationFrame(loop);else x.clearRect(0,0,W_,H)})()}
+/* חיזוק: רק מילים שכל הניקוד בהן הוא של השלב הנוכחי (למשל חיריק בלבד) */
+const SETS={1:"\u05b7\u05b8",2:"\u05b0\u05b7\u05b8",3:"\u05b4",4:"\u05b5\u05b6",5:"\u05b9",6:"\u05bb"};
+const pure=l=>w=>{const v=[...w].filter(c=>c>="\u05b0"&&c<="\u05bb");return(v.length>0||(l===6&&w.includes("\u05d5\u05bc")))&&v.every(c=>SETS[l].includes(c))&&(l!==2||w.includes("\u05b0"))};
+function rfUI(){const b=$("#rf");b.disabled=S.lvl>=7;b.setAttribute("aria-pressed",!!S.rf&&S.lvl<7)}
+$("#rf").onclick=()=>gate(()=>{S.rf=!S.rf;save();hist=[];pos=-1;redo=null;rfUI();stats();next()});
 const bt=$("#bt"),bm=$("#bm");
 $("#bkb").onclick=()=>gate(()=>{bt.value=btoa(unescape(encodeURIComponent(JSON.stringify({l:S.lvl,s:S.stars,k:S.streak}))));bm.textContent="";$("#bk").hidden=false});
 $("#bcopy").onclick=async()=>{bt.select();try{await navigator.clipboard.writeText(bt.value)}catch(e){try{document.execCommand("copy")}catch(_){}}bm.textContent="הועתק ✓"};
